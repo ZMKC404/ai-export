@@ -43,6 +43,11 @@ dedup_keep(){ # $1=已下载到本地的文件，重复则删除
 
 # ---------- 3. 逐会话导出 ----------
 echo "② 全量导出（2~5 秒/个，随时 Ctrl-C，重跑自动续）"
+bar(){ local k=$1 t=$2 w=24 f=$(( t>0 ? w*k/t : 0 )); [ $f -gt $w ] 2>/dev/null && f=$w
+  printf '\r  ['
+  for ((j=0;j<f;j++)); do printf '#'; done
+  for ((j=f;j<w;j++)); do printf '·'; done
+  printf '] %d/%d' "$k" "$t"; }
 k=0
 jq -cr '.[] | [.id, .t] | @tsv' "$LIST" | while IFS=$'\t' read -r id t; do
   k=$((k+1))
@@ -65,7 +70,7 @@ jq -cr '.[] | [.id, .t] | @tsv' "$LIST" | while IFS=$'\t' read -r id t; do
     if [ -n "$n" ] && [ "$n" -gt 0 ] 2>/dev/null; then ok=1; break; fi
     sleep 2
   done
-  [ "$ok" != 1 ] && { echo "[$k/$total] ✖ 失败 $t"; echo "$id $t" >> "$REC/.failed"; continue; }
+  [ "$ok" != 1 ] && { echo ""; echo "  ✖ 失败 $t"; echo "$id $t" >> "$REC/.failed"; continue; }
 
   d=$(jq -r '.body.messages | map(.createTime // empty) | min | .[0:10]' "$tmp" 2>/dev/null)
   [ -z "$d" ] && d="未知日期"
@@ -124,7 +129,7 @@ jq -cr '.[] | [.id, .t] | @tsv' "$LIST" | while IFS=$'\t' read -r id t; do
     fi
   fi
   echo "$id" >> "$REC/.done"
-  echo "[$k/$total] ✓ [${n}条/附件${att}] $f"
+  bar $k $total
 done
 ok_n=$(wc -l < "$REC/.done" | tr -d ' ')
 echo "== 完成：成功 ${ok_n} / ${total} =="

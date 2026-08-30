@@ -12,6 +12,11 @@ list=$(opencli "$site" history -f json --limit 200 2>/dev/null)
 total=$(jq 'length' <<<"$list" 2>/dev/null)
 [ "${total:-0}" -gt 0 ] 2>/dev/null || { echo "✗ 读不到会话清单"; exit 1; }
 echo "共 $total 个会话"
+bar(){ local k=$1 t=$2 w=24 f=$(( t>0 ? w*k/t : 0 )); [ $f -gt $w ] 2>/dev/null && f=$w
+  printf '\r  ['
+  for ((j=0;j<f;j++)); do printf '#'; done
+  for ((j=f;j<w;j++)); do printf '·'; done
+  printf '] %d/%d' "$k" "$t"; }
 k=0
 jq -cr '.[] | [((.Index // 0)|tostring), (.Title // .title // "无标题"), (.ChatId // .Id // .id // "")] | @tsv' <<<"$list" \
 | while IFS=$'\t' read -r idx title id; do
@@ -31,9 +36,9 @@ jq -cr '.[] | [((.Index // 0)|tostring), (.Title // .title // "无标题"), (.Ch
         { echo "# $title"; echo; echo "> Id: \`$id\`  "; echo "> 消息数: ${n}"; echo
           jq -r '.[] | "## " + ((.Role // .role // "?")|ascii_upcase) + "\n\n" + ((.Text // .text // "")|tostring) + "\n"' <<<"$txt"; } > "$f"
         echo "$id" >> "$BASE/.done"
-        echo "[$k/$total] ✓ [${n}条] $f"
+        bar $k $total
     else
-        echo "[$k/$total] ✖ 失败 $title"
+        echo ""; echo "  ✖ 失败 $title"
     fi
     sleep 1
 done

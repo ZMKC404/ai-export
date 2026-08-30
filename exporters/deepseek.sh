@@ -7,6 +7,11 @@ mkdir -p "$OUT"; touch "$BASE/.done"
 
 total=$(opencli deepseek history -f json --limit 200 2>/dev/null | jq 'length')
 echo "共 $total 个会话"
+bar(){ local k=$1 t=$2 w=24 f=$(( t>0 ? w*k/t : 0 )); [ $f -gt $w ] 2>/dev/null && f=$w
+  printf '\r  ['
+  for ((j=0;j<f;j++)); do printf '#'; done
+  for ((j=f;j<w;j++)); do printf '·'; done
+  printf '] %d/%d' "$k" "$t"; }
 k=0
 opencli deepseek history -f json --limit 200 2>/dev/null \
 | jq -cr '.[] | [(.Index|tostring), .Title, .Id] | @tsv' \
@@ -26,9 +31,9 @@ opencli deepseek history -f json --limit 200 2>/dev/null \
         { echo "# $title"; echo; echo "> Id: \`$id\`  "; echo "> 消息数: ${n}"; echo
           jq -r '.[] | "## " + (.Role|ascii_upcase) + "\n\n" + (.Text // "") + "\n"' <<<"$txt"; } > "$f"
         echo "$id" >> "$BASE/.done"
-        echo "[$k/$total] ✓ [${n}条] $f"
+        bar $k $total
     else
-        echo "[$k/$total] ✖ 失败 $title"
+        echo ""; echo "  ✖ 失败 $title"
     fi
     sleep 1
 done
